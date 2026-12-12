@@ -1,0 +1,57 @@
+name: Keep game online and back up database
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tuso-database-backup
+  cancel-in-progress: true
+
+jobs:
+  backup:
+    # Runs only after the Render URL is saved as a repository variable.
+    if: ${{ vars.TUSO_APP_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Wake the game server
+        env:
+          APP_URL: ${{ vars.TUSO_APP_URL }}
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 10 --max-time 240 \
+            "$APP_URL/version.json" > /dev/null
+          echo "Server is awake."
+
+      - name: Download encrypted database
+        env:
+          APP_URL: ${{ vars.TUSO_APP_URL }}
+        run: |
+          set -euo pipefail
+          rm -f database.json.enc
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 \
+            "$APP_URL/api/db-backup" -o database.json.enc
+          if ! head -c 7 database.json.enc | grep -aq "TUSODB1"; then
+            echo "::error::Downloaded file is not an encrypted Tuso database."
+            exit 1
+          fi
+          echo "Downloaded $(wc -c < database.json.enc) bytes."
+
+      - name: Publish snapshot to the db-backup branch
+        run: |
+          set -euo pipefail
+          git config user.name "tuso-backup"
+          git config user.email "tuso-backup@users.noreply.github.com"
+          git checkout --orphan db-backup
+          git rm -rf --cached . > /dev/null
+          git add -f database.json.enc
+          git commit -m "Database backup $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push --force origin db-backup
