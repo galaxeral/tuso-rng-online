@@ -5,41 +5,69 @@ Node.js + Socket.IO game server, so accounts, rolls, inventory, trading, chat
 and auctions all work. The desktop installer is still distributed from the
 GitHub release.
 
-## Deploy on Enzonic Deploy (free, no card)
+The production site is **https://tusorng.netlify.app**.
 
-Enzonic Deploy gives the project a free `*.enzonic.dev` HTTPS address. The free
-server mode allows one 512 MB instance and sleeps after 15 minutes without
-requests; the backup workflow below pings it every 10 minutes, which keeps it
-awake.
+## How it runs on Netlify
 
-1. Create an account at <https://deploy.enzonic.com> (GitHub sign-in works).
-2. Install the Enzonic GitHub App and select this repository.
-3. Create a project from the repository. The builder detects Node.js and uses
-   `npm install` / `npm start`.
-4. Add the environment variable `TUSO_DB_KEY` with the long random key from the
-   deployment notes. It must stay secret and is not stored in this repository.
-5. Deploy. Open the generated `*.enzonic.dev` URL.
+Netlify's **Server** feature (Early Access) keeps a Node.js process alive while
+players are connected and supports WebSocket connections. The entry point is
+`netlify/server/index.js`; it restores the database and then requires the
+normal `index.js` game server.
 
-Optional: set `TUSO_DB_RESTORE=always` to force a restore from the cloud
-snapshot on every boot. Leave it unset normally so a still-running instance
-keeps its newer local database.
+Static files in `public/` are served by Netlify's CDN first. Requests that are
+not files (Socket.IO, `/api/*`, `/version.json`) go to the Node server.
 
-## Persistence on the free plan
+Netlify Server requires **Node.js 24 or later**, which `netlify.toml` and
+`.nvmrc` set. There is no separate build step; `npm install` installs the game
+and Netlify platform packages.
 
-The free filesystem is ephemeral, so `database.json` is snapshotted into
-`database.json.enc` with AES-256-GCM. A GitHub Actions workflow runs every ten
-minutes, wakes the service, downloads the encrypted snapshot, and force-pushes
-it to the `db-backup` branch. On boot, `index.js` restores and decrypts that
-snapshot before the server starts.
+### Connect the existing site
 
-- `TUSO_DB_KEY` — encryption passphrase (host environment only)
-- `TUSO_DB_BACKUP_URL` — optional override for the raw snapshot URL
-- Without `TUSO_DB_KEY`, the server uses a plain local `database.json` exactly
-  like the desktop install.
+1. Open the **tusorng** project in Netlify.
+2. **Project configuration → Build & deploy → Link repository**.
+3. Choose GitHub and select **`galaxeral/tuso-rng-online`**, branch `main`.
+4. Keep the settings from `netlify.toml`:
+   - Build command: `npm install`
+   - Publish directory: `public`
+   - Node version: `24`
+5. Under **Project configuration → Environment variables**, add:
 
-The workflow needs the repository variable `TUSO_APP_URL` set to the deployed
-URL (for example `https://tuso-rng-online.enzonic.dev`). Until it is set, the
-workflow is skipped.
+   ```
+   TUSO_DB_KEY=19440ec8cf13655b7cd3979015db5b91fefc183f57b507f813cc583ef0fe8731
+   ```
+
+6. Trigger a deploy. The log should mention bundling a server, and the site
+   should open the game at `https://tusorng.netlify.app`.
+
+Until `TUSO_DB_KEY` is set the game still runs, but accounts are stored only in
+the instance's temporary filesystem and disappear when it sleeps.
+
+## Persistence
+
+The server keeps `database.json` locally for the current instance and writes an
+AES-256-GCM encrypted copy to a site-wide **Netlify Blobs** store named
+`tuso-rng-db`. On a cold start it restores that snapshot before accepting
+connections. Writes are throttled to one per five seconds, plus a final flush
+when Netlify shuts the instance down.
+
+If a snapshot exists but cannot be read, cloud writes are disabled for that
+process, so a temporary network error cannot overwrite good data with an empty
+database.
+
+The GitHub Actions workflow is now **manual**. Run
+**Actions → Manual database backup → Run workflow** to copy the current
+encrypted snapshot to the `db-backup` branch as an off-site backup. It is not
+scheduled, because waking the server every ten minutes would use up the free
+plan's server credits.
+
+## Free-plan notes
+
+Netlify's Free plan includes 300 credits per month and never asks for a card.
+Server compute costs 3 credits per GB-hour, so the 1 GB instance can run for
+about 100 hours per month before the project pauses until the next cycle. An
+idle server stops after five minutes without requests, so only active play
+uses credits. If the site becomes busy enough to exhaust the allowance, the
+site pauses instead of charging anything.
 
 ## Local run
 
@@ -48,4 +76,5 @@ npm install
 npm start
 ```
 
-The server listens on `PORT` or `13520`.
+The server listens on `PORT` or `13520`. Without `TUSO_DB_KEY` it behaves like
+the desktop build and uses a plain local `database.json`.
