@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tuso RNG — Launcher</title>
+<meta name="theme-color" content="#05070c">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<style>
+  :root {
+    --void-silver: #dfe7f2;
+    --void-muted: #8494a8;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; min-height: 100svh; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+    color: #fff; font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(1.4px 1.4px at 12% 18%, rgba(255,255,255,.9) 50%, transparent 51%),
+      radial-gradient(1px 1px at 74% 16%, rgba(255,255,255,.7) 50%, transparent 51%),
+      radial-gradient(1.8px 1.8px at 86% 68%, rgba(255,255,255,.8) 50%, transparent 51%),
+      radial-gradient(1px 1px at 28% 78%, rgba(255,255,255,.6) 50%, transparent 51%),
+      radial-gradient(1px 1px at 58% 38%, rgba(255,255,255,.5) 50%, transparent 51%),
+      radial-gradient(1px 1px at 6% 58%, rgba(255,255,255,.5) 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 94% 32%, rgba(255,255,255,.55) 50%, transparent 51%),
+      radial-gradient(ellipse at 50% 34%, #131824 0%, #070a11 52%, #010204 100%);
+  }
+  body::before {
+    content: ""; position: fixed; inset: -10%;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(140,160,200,.10), transparent 34%),
+      radial-gradient(circle at 82% 68%, rgba(190,205,235,.08), transparent 32%);
+    animation: drift 22s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  @keyframes drift {
+    from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+    to { transform: translate3d(1.5%, 1.5%, 0) scale(1.06); }
+  }
+  @keyframes floatOrb {
+    0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+    50% { transform: translateY(-11px) rotate(1.5deg); }
+  }
+  @keyframes pulseRing {
+    0%, 100% { opacity: .35; transform: scale(.96); }
+    50% { opacity: .8; transform: scale(1.04); }
+  }
+  .shell {
+    position: relative; width: min(560px, 100%); padding: 34px 32px 28px;
+    text-align: center; border-radius: 24px;
+    border: 1px solid rgba(255,255,255,.16);
+    background: linear-gradient(180deg, rgba(16,20,30,.88), rgba(5,7,12,.92));
+    box-shadow: 0 40px 120px rgba(0,0,0,.78), inset 0 1px 0 rgba(255,255,255,.10);
+    backdrop-filter: blur(10px);
+  }
+  .shell::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(90% 60% at 50% 0%, rgba(255,255,255,.09), transparent 70%);
+  }
+  .tag {
+    font-size: 10px; font-weight: 800; letter-spacing: .42em;
+    text-transform: uppercase; color: var(--void-silver);
+    text-shadow: 0 0 18px rgba(255,255,255,.35);
+  }
+  .orb-wrap { position: relative; width: 190px; height: 190px; margin: 8px auto 2px; display: grid; place-items: center; }
+  .orb-glow {
+    position: absolute; inset: 8px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(210,225,250,.28), rgba(120,140,190,.07) 55%, transparent 70%);
+    filter: blur(6px); animation: pulseRing 5.5s ease-in-out infinite;
+  }
+  .orb { width: 168px; height: 168px; animation: floatOrb 7s ease-in-out infinite; filter: drop-shadow(0 0 34px rgba(230,240,255,.25)); }
+  h1 {
+    margin: 0 0 6px; font-size: clamp(40px, 10vw, 58px); line-height: 1;
+    letter-spacing: .12em; font-weight: 900;
+    background: linear-gradient(180deg, #ffffff 15%, #c7d1e0 62%, #8895a8 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 26px rgba(255,255,255,.30));
+  }
+  .sub {
+    margin: 0 0 22px; font-size: 11px; font-weight: 800; letter-spacing: .34em;
+    text-transform: uppercase; color: var(--void-muted);
+  }
+  .status-row {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 22px;
+    padding: 7px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em;
+    border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.045); color: #b9c8db;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #7ee2a8; box-shadow: 0 0 10px #7ee2a8; }
+  .status-row.installed .dot { background: #8fd0ff; box-shadow: 0 0 10px #8fd0ff; }
+  .actions { display: grid; gap: 11px; }
+  button { font: inherit; border: 0; cursor: pointer; }
+  .launch {
+    position: relative; width: 100%; padding: 19px 24px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-size: 19px; font-weight: 900; letter-spacing: .14em; color: #04060b;
+    background: linear-gradient(180deg, #ffffff 0%, #d8e0ec 52%, #a7b4c5 100%);
+    border: 1px solid rgba(255,255,255,.85);
+    box-shadow: 0 10px 34px rgba(255,255,255,.24), inset 0 1px 0 #fff;
+    transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+  }
+  .launch:hover { transform: translateY(-2px) scale(1.012); box-shadow: 0 16px 44px rgba(255,255,255,.38), inset 0 1px 0 #fff; }
+  .launch:active { transform: translateY(0) scale(.995); }
+  .launch .arrow { font-size: 21px; transition: transform .16s ease; }
+  .launch:hover .arrow { transform: translateX(4px); }
+  .launch[disabled] { opacity: .72; cursor: wait; transform: none; }
+  .install {
+    width: 100%; padding: 14px 20px; border-radius: 12px;
+    font-size: 12.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+    color: #dbe6f5; background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.22);
+    transition: background .16s ease, border-color .16s ease, transform .16s ease;
+  }
+  .install:hover { background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.4); transform: translateY(-1px); }
+  .install[hidden] { display: none; }
+  .hint {
+    margin: 16px 0 0; min-height: 34px; font-size: 11.5px; line-height: 1.55; color: #7d8ea3;
+  }
+  .hint strong { color: #c7d5e8; }
+  .foot {
+    margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.09);
+    display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+    font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #61707f;
+  }
+  .foot span { white-space: nowrap; }
+  .foot .ver { color: #9fb0c4; }
+  .leaving .shell { animation: zoomOut .42s ease forwards; }
+  @keyframes zoomOut {
+    to { opacity: 0; transform: scale(.96) translateY(6px); filter: blur(4px); }
+  }
+  @media (max-height: 640px) {
+    .orb-wrap { width: 140px; height: 140px; }
+    .orb { width: 124px; height: 124px; }
+    .shell { padding: 22px 26px 20px; }
+    h1 { font-size: 38px; }
+    .sub { margin-bottom: 16px; }
+  }
+  @media (max-width: 420px) {
+    .shell { padding: 26px 20px 22px; }
+    h1 { font-size: 38px; }
+  }
+</style>
+</head>
+<body>
+  <main class="shell" id="shell">
+    <div class="tag">The Rainbow Update</div>
+    <div class="orb-wrap">
+      <div class="orb-glow"></div>
+      <img class="orb" src="/mascot.svg" alt="Tuso black hole mascot">
+    </div>
+    <h1>TUSO RNG</h1>
+    <p class="sub">Enter the Void</p>
+
+    <div class="status-row" id="status-row">
+      <span class="dot"></span>
+      <span id="status-text">Ready to launch</span>
+    </div>
+
+    <div class="actions">
+      <button class="launch" id="launch-btn" type="button">
+        <span>LAUNCH GAME</span>
+        <span class="arrow" aria-hidden="true">&#8594;</span>
+      </button>
+      <button class="install" id="install-btn" type="button">Get the Desktop App</button>
+    </div>
+
+    <p class="hint" id="hint">No install needed to play. Install the desktop app for a shortcut and its own game window.</p>
+
+    <div class="foot">
+      <span>Tuso RNG</span>
+      <span class="ver" id="version-label">v1.8.8</span>
+      <span>Updates automatically</span>
+    </div>
+  </main>
+
+<script>
+  const launchBtn = document.getElementById('launch-btn');
+  const installBtn = document.getElementById('install-btn');
+  const hint = document.getElementById('hint');
+  const statusRow = document.getElementById('status-row');
+  const statusText = document.getElementById('status-text');
+  const versionLabel = document.getElementById('version-label');
+
+  const platformUa = navigator.userAgent || '';
+  const isWindows = /Windows/i.test(platformUa);
+  const isChromeOS = /CrOS/i.test(platformUa);
+  const isMac = /Macintosh|Mac OS X/i.test(platformUa) && !isChromeOS;
+  const isPhone = /iPhone|iPod|Windows Phone|IEMobile|Opera Mini/i.test(platformUa) ||
+    (/Android/i.test(platformUa) && /Mobile/i.test(platformUa)) ||
+    (navigator.userAgentData && navigator.userAgentData.mobile === true);
+
+  const isStandalone = () =>
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+    window.navigator.standalone === true;
+  const isDesktopApp = () => {
+    try {
+      if (new URLSearchParams(location.search).get('desktop') === '1') return true;
+      if (window.chrome && window.chrome.webview) return true;
+    } catch (_) {}
+    return isStandalone();
+  };
+
+  let installPrompt = null;
+
+  function deviceName() {
+    if (isChromeOS) return 'ChromeOS';
+    if (isMac) return 'macOS';
+    if (isWindows) return 'Windows';
+    return 'your device';
+  }
+
+  function installLabel() {
+    if (isWindows) return 'Download Desktop Installer';
+    if (isChromeOS) return 'Install on ChromeOS';
+    if (isMac) return 'Install on macOS';
+    return 'Install Desktop App';
+  }
+
+  function installSteps() {
+    if (isChromeOS) {
+      return 'In Chrome, open the <strong>&#8942;</strong> menu &rarr; <strong>Install Tuso RNG</strong>, or click the install icon in the address bar. It adds a shelf icon and its own window.';
+    }
+    if (isMac) {
+      return 'Chrome: <strong>&#8942;</strong> &rarr; <strong>Cast, save and share</strong> &rarr; <strong>Install page as app</strong>.<br>Safari: <strong>Share</strong> &rarr; <strong>Add to Dock</strong>.';
+    }
+    if (isWindows) {
+      return 'Download <strong>Tuso RNG Setup.exe</strong>, run it, then press <strong>Enter</strong> or click <strong>LAUNCH GAME</strong>.';
+    }
+    return 'In Chrome or Edge, open the <strong>&#8942;</strong> menu &rarr; <strong>Install Tuso RNG</strong> (or <strong>Apps &rarr; Install this site as an app</strong>).';
+  }
+
+  function refreshMode() {
+    if (isDesktopApp()) {
+      statusRow.classList.add('installed');
+      statusText.textContent = 'Desktop app · ready';
+      installBtn.hidden = true;
+      hint.innerHTML = 'You are already in the <strong>desktop app</strong>. Press <strong>Enter</strong> or click <strong>LAUNCH GAME</strong> to play.';
+      return;
+    }
+    statusRow.classList.remove('installed');
+    statusText.textContent = 'Ready to launch';
+    if (isPhone) {
+      installBtn.hidden = true;
+      hint.innerHTML = 'You are on a phone, so just tap <strong>LAUNCH GAME</strong>. The installable desktop app is available on PCs, laptops, Chromebooks and tablets.';
+      return;
+    }
+    installBtn.hidden = false;
+    installBtn.textContent = installLabel();
+    hint.innerHTML = 'No install needed to play. Install the app on <strong>' + deviceName() + '</strong> for a shortcut and its own game window.';
+  }
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+  });
+
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    statusRow.classList.add('installed');
+    refreshMode();
+  });
+
+  installBtn.addEventListener('click', () => {
+    if (isPhone) return;
+    if (isWindows) {
+      installBtn.disabled = true;
+      installBtn.textContent = 'Downloading…';
+      hint.innerHTML = 'Saving <strong>Tuso RNG Setup.exe</strong>. Open the download, then press <strong>Enter</strong> or click <strong>LAUNCH GAME</strong>.';
+      window.location.href = '/api/launcher';
+      setTimeout(() => {
+        installBtn.disabled = false;
+        installBtn.textContent = installLabel();
+      }, 2600);
+      return;
+    }
+    if (installPrompt) {
+      installBtn.disabled = true;
+      installPrompt.prompt();
+      const choice = installPrompt.userChoice;
+      if (choice && choice.then) {
+        choice.then(() => {
+          installPrompt = null;
+          installBtn.disabled = false;
+          refreshMode();
+        }).catch(() => {
+          installBtn.disabled = false;
+        });
+      } else {
+        installBtn.disabled = false;
+      }
+      return;
+    }
+    hint.innerHTML = installSteps();
+    statusRow.classList.add('installed');
+    statusText.textContent = 'Install from the browser menu';
+  });
+
+  function goToGame() {
+    launchBtn.disabled = true;
+    document.body.classList.add('leaving');
+    try {
+      const url = new URL('/', location.origin);
+      url.searchParams.set('desktop', '1');
+      setTimeout(() => { location.href = url.toString(); }, 180);
+    } catch (_) {
+      location.href = '/';
+    }
+  }
+
+  launchBtn.addEventListener('click', goToGame);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && document.activeElement !== installBtn) goToGame();
+  });
+
+  fetch('/version.json', { cache: 'no-store' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (data && data.version) versionLabel.textContent = 'v' + data.version;
+    })
+    .catch(() => {});
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  refreshMode();
+  setTimeout(() => launchBtn.focus({ preventScroll: true }), 60);
+</script>
+</body>
+</html>
