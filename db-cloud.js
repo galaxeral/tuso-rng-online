@@ -16,8 +16,9 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
-const DB_FILE = path.join(__dirname, "database.json");
-const ENC_FILE = path.join(__dirname, "database.json.enc");
+const { dataDir } = require("./data-dir");
+const DB_FILE = path.join(dataDir, "database.json");
+const ENC_FILE = path.join(dataDir, "database.json.enc");
 const KEY = String(process.env.TUSO_DB_KEY || "").trim();
 const BACKUP_URL = String(
   process.env.TUSO_DB_BACKUP_URL ||
