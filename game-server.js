@@ -395,9 +395,10 @@ if (!db.stats || typeof db.stats !== "object") db.stats = {};
 db.stats.auctionTaxCollected = Math.max(0, Math.floor(Number(db.stats.auctionTaxCollected) || 0));
 let fastCooldown = db.settings.fastCooldown === true;
 
-// Create the first cloud snapshot immediately so the backup workflow has a
-// valid file even before anyone registers. No-op without TUSO_DB_KEY.
-dbCloud.persist(JSON.stringify(db, null, 2));
+// Create the first cloud snapshot only when both stores were confirmed empty.
+// After a failed restore this stays false, so an empty database can never
+// replace a real snapshot. No-op without TUSO_DB_KEY.
+if (dbCloud.shouldBootstrap()) dbCloud.persist(JSON.stringify(db, null, 2));
 
 // Five minutes by default. TUSO_RITUAL_MS is only for local testing.
 const TUSO_RITUAL_DURATION_MS = Math.max(
