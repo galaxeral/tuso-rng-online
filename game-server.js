@@ -21,7 +21,8 @@ const io = new Server(server, {
 
 const PORT = Number(process.env.PORT) || 13520;
 const PUBLIC_DIR = path.join(__dirname, "public");
-const DB_FILE = path.join(__dirname, "database.json");
+const { dataDir } = require("./data-dir");
+const DB_FILE = path.join(dataDir, "database.json");
 
 // The installed desktop app checks this value and shows an "update available"
 // prompt whenever the server build differs from the build it is running.
