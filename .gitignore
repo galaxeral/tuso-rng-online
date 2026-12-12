@@ -1,0 +1,6 @@
+node_modules/
+database.json
+database.json.enc
+database.json.restore.tmp
+*.tmp
+.DS_Store
