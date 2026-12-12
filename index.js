@@ -6,7 +6,7 @@ const { restore } = require("./db-cloud");
 
 (async () => {
   await restore();
-  require("./server");
+  require("./game-server");
 })().catch(error => {
   console.error("Tuso RNG failed to start:", error);
   process.exit(1);
