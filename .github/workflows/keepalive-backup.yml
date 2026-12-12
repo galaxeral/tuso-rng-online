@@ -1,9 +1,16 @@
-name: Keep game online and back up database
+name: Manual database backup
+
+# The game writes its encrypted snapshot to Netlify Blobs while it runs, so no
+# scheduled keepalive is needed. Run this job by hand when you also want a copy
+# on the public db-backup branch (for example before deleting a Netlify site).
 
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      app_url:
+        description: Deployed game URL
+        required: true
+        default: https://tusorng.netlify.app
 
 permissions:
   contents: write
@@ -14,8 +21,6 @@ concurrency:
 
 jobs:
   backup:
-    # Runs only after the Render URL is saved as a repository variable.
-    if: ${{ vars.TUSO_APP_URL != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,7 +29,7 @@ jobs:
 
       - name: Wake the game server
         env:
-          APP_URL: ${{ vars.TUSO_APP_URL }}
+          APP_URL: ${{ inputs.app_url }}
         run: |
           set -euo pipefail
           curl -fsS --retry 15 --retry-all-errors --retry-delay 10 --max-time 240 \
@@ -33,7 +38,7 @@ jobs:
 
       - name: Download encrypted database
         env:
-          APP_URL: ${{ vars.TUSO_APP_URL }}
+          APP_URL: ${{ inputs.app_url }}
         run: |
           set -euo pipefail
           rm -f database.json.enc
